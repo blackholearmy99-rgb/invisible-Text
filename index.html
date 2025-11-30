@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Invisible Encryption</title>
+<style>
+body {
+    font-family: Arial, sans-serif;
+    padding: 20px;
+    text-align: left;
+}
+
+/* CENTER TITLE */
+#mainTitle {
+    text-align: center;
+    font-size: 40px;
+    font-weight: bold;
+    color: #00cc44; /* GREEN */
+    margin-bottom: 30px;
+}
+
+/* Bigger text boxes */
+textarea {
+    width: 100%;
+    height: 200px;
+    padding: 15px;
+    font-size: 18px;
+
+    -webkit-user-drag: none;
+    user-select: text;
+}
+
+/* Inputs */
+input {
+    width: 100%;
+    padding: 12px;
+    font-size: 18px;
+    margin-top: 8px;
+    -webkit-user-drag: none;
+}
+
+/* Buttons */
+button {
+    padding: 12px 18px;
+    margin-top: 10px;
+    cursor: pointer;
+    font-size: 18px;
+}
+
+/* Section heading */
+#encryptTitle {
+    font-size: 32px;
+    font-weight: bold;
+    color: #ff3333;
+}
+
+/* Label colors */
+.labelText     { color: #0066cc; font-weight: bold; }
+.labelPassword { color: #cc6600; font-weight: bold; }
+.labelEncrypted{ color: #ffcc00; font-weight: bold; }
+.labelPaste    { color: #9933cc; font-weight: bold; }
+.labelDecrypt  { color: #cc0000; font-weight: bold; }
+
+/* Shared box styling */
+#plain,
+#decodeInput,
+#encryptedBox,
+#decodedOutput {
+    border: 1px solid #ccc;
+    border-radius: 5px;
+
+    -webkit-user-drag: none;
+}
+
+/* Invisible encrypted text output */
+#encryptedBox {
+    padding: 20px;
+    min-height: 140px;
+    background: #fff;
+    color: transparent;        /* invisible text */
+    caret-color: black;        /* caret visible on mobile */
+    user-select: text;         /* allow selecting/copying */
+}
+
+/* Paste box (mobile fix applied) */
+#decodeInput {
+    padding: 20px;
+    min-height: 140px;
+    background: #fff;
+    color: transparent;        /* invisible text */
+    caret-color: black;        /* caret visible so mobile allows paste */
+    user-select: text;         /* allow user to paste/select */
+}
+
+/* Decrypt output */
+#decodedOutput {
+    white-space: pre-wrap;
+    padding: 15px;
+    background: #fff2e6;
+    font-size: 18px;
+}
+
+/* Buttons style */
+#encryptBtn, #decodeBtn {
+    background: #28a745;
+    color: white;
+    border: none;
+    border-radius: 5px;
+}
+</style>
+</head>
+<body>
+
+<h1 id="mainTitle">Invisible Text</h1>
+
+<h2 id="encryptTitle">Encrypt</h2>
+
+<label class="labelText">Enter text:</label>
+<textarea id="plain" draggable="false"></textarea>
+
+<label class="labelPassword">Password:</label>
+<input type="password" id="passEncode" draggable="false">
+
+<button id="encryptBtn" onclick="encodeText()">Encrypt (Invisible)</button>
+
+<h3 class="labelEncrypted">Encrypted Invisible Text:</h3>
+<div id="encryptedBox" draggable="false"></div>
+<button onclick="copyEncrypted()">Copy Invisible Text</button>
+
+<hr>
+
+<h2 class="labelDecrypt">Decrypt</h2>
+
+<label class="labelPaste">Paste invisible text:</label>
+<div id="decodeInput" contenteditable="true" tabindex="0" draggable="false"></div>
+
+<label class="labelPassword">Password:</label>
+<input type="password" id="passDecode" draggable="false">
+
+<button id="decodeBtn" onclick="decodeText()">Decrypt</button>
+
+<h3 class="labelDecrypt">Decrypt Output:</h3>
+<div id="decodedOutput" draggable="false"></div>
+
+<script>
+function encode_utf8(str){ return new TextEncoder().encode(str); }
+function decode_utf8(bytes){ return new TextDecoder().decode(bytes); }
+
+function encrypt(text, password){
+    let data = encode_utf8(text);
+    let key = encode_utf8(password);
+    let out = new Uint8Array(data.length);
+    for(let i = 0; i < data.length; i++) out[i] = data[i] ^ key[i % key.length];
+    return btoa(String.fromCharCode(...out));
+}
+
+function decrypt(encoded, password){
+    let data = atob(encoded);
+    let bytes = new Uint8Array([...data].map(c => c.charCodeAt(0)));
+    let key = encode_utf8(password);
+    let out = new Uint8Array(bytes.length);
+    for(let i = 0; i < bytes.length; i++) out[i] = bytes[i] ^ key[i % key.length];
+    return decode_utf8(out);
+}
+
+const Z0 = "\u200B";
+const Z1 = "\u200C";
+const WRAP = "\u2060";
+
+function toZeroWidth(str){
+    return WRAP + Array.from(str)
+        .map(c => c.charCodeAt(0).toString(2).padStart(8, "0"))
+        .map(bits => bits.replace(/0/g, Z0).replace(/1/g, Z1))
+        .join("") + WRAP;
+}
+
+function fromZeroWidth(str){
+    str = str.replace(new RegExp(WRAP, "g"), "");
+    let binary = [...str].map(c => c === Z0 ? "0" : "1").join("");
+    let bytes = [];
+    for (let i = 0; i < binary.length; i += 8)
+        bytes.push(parseInt(binary.slice(i, i + 8), 2));
+    return String.fromCharCode(...bytes);
+}
+
+function encodeText(){
+    let text = document.getElementById("plain").value;
+    let pass = document.getElementById("passEncode").value;
+    if(!text || !pass){ alert("Enter text + password."); return; }
+    let encrypted = encrypt(text, pass);
+    let zeroWidth = toZeroWidth(encrypted);
+    document.getElementById("encryptedBox").textContent = zeroWidth;
+    alert("Invisible text generated.");
+}
+
+function copyEncrypted(){
+    let text = document.getElementById("encryptedBox").textContent;
+    navigator.clipboard.writeText(text).then(()=>{
+        alert("Copied!");
+    });
+}
+
+function decodeText(){
+    let zeroWidth = document.getElementById("decodeInput").textContent;
+    let pass = document.getElementById("passDecode").value;
+    if(!zeroWidth || !pass){ alert("Paste invisible text + enter password."); return; }
+    try {
+        let encrypted = fromZeroWidth(zeroWidth);
+        let result = decrypt(encrypted, pass);
+        document.getElementById("decodedOutput").textContent = result;
+    } catch(e){ alert("Wrong password or corrupted text!"); }
+}
+
+/* Mobile fix: ensure field focuses on touch */
+document.getElementById("decodeInput").addEventListener("touchstart", function () {
+    this.focus();
+});
+</script>
+
+</body>
+</html>
